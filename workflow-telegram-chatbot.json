@@ -1,0 +1,293 @@
+{
+  "name": "Chatbot Telegram Clima",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "id": "bad26fa7-9f58-4d94-a9b5-9277816ff53b",
+      "name": "Telegram Trigger",
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        304
+      ],
+      "webhookId": "252e52fc-565d-44cb-8414-d8632db6d878",
+      "credentials": {
+        "telegramApi": {
+          "id": "y7AmtsmM8KtzAKa6",
+          "name": "Telegram Bot PRD"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "7539235d-0aba-4a73-ac8e-8b799d599e38",
+              "name": "queue",
+              "value": "={{ (() => { const t = String($json.message?.text ?? '').trim(); if (!t || t.length > 60 || !/^[\\p{L}\\s,.'-]+$/u.test(t)) return ''; let s = t.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase().replace(/\\s*,\\s*/g, ',').replace(/\\s+/g, ' '); if (!s.endsWith(',br')) s += ',br'; return s; })() }}",
+              "type": "string"
+            },
+            {
+              "id": "980cb837-46bd-4f92-a8be-28a74b321c68",
+              "name": "chatId",
+              "value": "={{ $json.message.chat.id }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "3d865409-9768-4f56-9e1f-239e49e31bcb",
+      "name": "Formatar cidade",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        224,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://api.openweathermap.org/data/2.5/weather",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "q",
+              "value": "={{ $json.queue }}"
+            },
+            {
+              "name": "queue",
+              "value": "={{ $json.queue }}"
+            },
+            {
+              "name": "units",
+              "value": "metric"
+            },
+            {
+              "name": "lang",
+              "value": "pt_br"
+            },
+            {
+              "name": "appid",
+              "value": "={{ $env.OPENWEATHER_API_KEY }}"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "2f8175ad-d528-4dcf-80bb-f0443ab332ff",
+      "name": "Buscar clima",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        448,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "27ab5f9f-341b-425a-a03f-4e0f5572457b",
+              "leftValue": "={{ $json.statusCode }}",
+              "rightValue": 200,
+              "operator": {
+                "type": "number",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "3ca0e78c-fbf1-4f03-acc4-4cfb63f30e3c",
+              "leftValue": "={{ $json.body.main.temp }}",
+              "rightValue": "",
+              "operator": {
+                "type": "number",
+                "operation": "exists",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "27e2f98d-2daf-49b5-8646-bd7c866783e0",
+      "name": "Cidade encontrada?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        672,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "5d04edb1-369a-4091-bcae-da0c0ef93c0d",
+              "name": "mensagem",
+              "value": "=🌤️ A temperatura em {{ $json.body.name }} é de {{ Math.round($json.body.main.temp) }}°C.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "64ae5644-a856-4489-aa87-e179190b1f04",
+      "name": "Montar resposta",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        880,
+        208
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Formatar cidade').item.json.chatId }}",
+        "text": "={{ $json.mensagem }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "id": "d96c5f12-a19c-4f4d-96a6-51a43ed46304",
+      "name": "Enviar temperatura",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1104,
+        208
+      ],
+      "webhookId": "636b23c8-3622-45b5-bbdb-0386a463f8d2",
+      "credentials": {
+        "telegramApi": {
+          "id": "y7AmtsmM8KtzAKa6",
+          "name": "Telegram Bot PRD"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Formatar cidade').item.json.chatId }}",
+        "text": "❌ Cidade não encontrada. Use o formato Cidade,UF,BR (ex.: São Paulo,SP,BR).",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "id": "7bf18563-51c2-4bcd-a106-9771b0891311",
+      "name": "Enviar erro",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        880,
+        432
+      ],
+      "webhookId": "b825accb-aae2-4546-953b-ae9a6adc8278",
+      "credentials": {
+        "telegramApi": {
+          "id": "y7AmtsmM8KtzAKa6",
+          "name": "Telegram Bot PRD"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "Formatar cidade",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Formatar cidade": {
+      "main": [
+        [
+          {
+            "node": "Buscar clima",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Buscar clima": {
+      "main": [
+        [
+          {
+            "node": "Cidade encontrada?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cidade encontrada?": {
+      "main": [
+        [
+          {
+            "node": "Montar resposta",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Enviar erro",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Montar resposta": {
+      "main": [
+        [
+          {
+            "node": "Enviar temperatura",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "7906ce72-728c-47ec-8c05-142457149a0e",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "086e72a32d73f5f417107194c74d8c4e6b93b55f10e46592570f44cd51ab31b5"
+  },
+  "id": "CRmPEhQEBfE3qQqZ",
+  "tags": []
+}
